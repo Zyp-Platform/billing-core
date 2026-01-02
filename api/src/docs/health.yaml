@@ -1,0 +1,118 @@
+paths:
+  /health/live:
+    get:
+      tags:
+        - Health
+      summary: Liveness probe
+      description: |
+        Fast health check that returns immediately without checking dependencies.
+        Used by orchestrators (Kubernetes, ECS) to determine if the service is alive.
+
+        Returns 200 if the service is running.
+      operationId: getLiveness
+      responses:
+        '200':
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [healthy]
+                    example: healthy
+                  timestamp:
+                    type: string
+                    format: date-time
+                  uptime:
+                    type: number
+                    description: Uptime in seconds
+                    example: 3600.5
+              example:
+                status: healthy
+                timestamp: '2025-10-08T10:30:00.000Z'
+                uptime: 3600.5
+
+  /health/ready:
+    get:
+      tags:
+        - Health
+      summary: Readiness probe
+      description: |
+        Comprehensive health check that verifies all system dependencies (database, Redis, queue).
+        Used by load balancers to determine if the service is ready to accept traffic.
+
+        - Returns **200** if all dependencies are healthy
+        - Returns **503** if any dependency is unhealthy
+
+        Features circuit breaker: after 3 consecutive failures, circuit opens for 30 seconds.
+        Results are cached for 10 seconds to reduce load.
+      operationId: getReadiness
+      responses:
+        '200':
+          description: Service is ready and all dependencies are healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: healthy
+                timestamp: '2025-10-08T10:30:00.000Z'
+                uptime: 3600.5
+                dependencies:
+                  database:
+                    status: healthy
+                    latency: 5.2
+                  redis:
+                    status: healthy
+                    latency: 2.1
+                  queue:
+                    status: healthy
+                    latency: 3.8
+        '503':
+          description: Service unavailable - one or more dependencies are unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: unhealthy
+                timestamp: '2025-10-08T10:30:00.000Z'
+                uptime: 3600.5
+                dependencies:
+                  database:
+                    status: unhealthy
+                    latency: 5000.0
+                    error: 'Connection timeout'
+                  redis:
+                    status: healthy
+                    latency: 2.1
+                  queue:
+                    status: healthy
+                    latency: 3.8
+
+  /health/metrics:
+    get:
+      tags:
+        - Health
+      summary: System metrics
+      description: |
+        Returns system metrics including memory usage, CPU usage, and uptime.
+        Useful for monitoring and alerting.
+      operationId: getMetrics
+      responses:
+        '200':
+          description: System metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemMetrics'
+              example:
+                memory:
+                  used: 134217728
+                  total: 1073741824
+                  percentage: 12.5
+                cpu:
+                  usage: 25.3
+                uptime: 3600.5
